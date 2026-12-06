@@ -280,6 +280,22 @@ fn detect_orientation(image: &OcrImage) -> QuarterTurns {
     }
 }
 
+/// Engineering direction-only hint. This is projection evidence, not recognized text or
+/// authorization to rotate a PDF. No OCR, DPI normalization or raster rewrite is performed.
+/// Reject oversized previews rather than silently turning this into an expensive operation.
+/// A zero legacy result is ambiguous (upright or unknown); it must not be reported as certainty.
+pub fn fast_orientation_hint(preview: &OcrImage) -> Option<u32> {
+    if preview.width().max(preview.height()) > 1024 || preview.min_side() < 32 {
+        return None;
+    }
+    match detect_orientation(preview) {
+        1 => Some(90),
+        2 => Some(180),
+        3 => Some(270),
+        _ => None,
+    }
+}
+
 /// The row profile of the ink grid after `k` quarter turns clockwise.
 fn rotated_row_profile(ink: &[bool], w: usize, h: usize, k: u32) -> Vec<u64> {
     // The rotated image is `w` pixels tall for odd k and `h` for even k; its row index is
