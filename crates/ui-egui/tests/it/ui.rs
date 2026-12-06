@@ -760,7 +760,7 @@ fn read_mode_closes_the_panes_and_leaving_it_brings_them_back() {
     // A pane opened in Read mode stays open on the way out.
     run_command(&mut h, "view.read_mode");
     h.run_steps(2);
-    h.get_by_label("Page thumbnails").click();
+    h.get_by_label("Pages").click();
     h.run_steps(2);
     h.get_by_label("All tools").click();
     h.run_steps(3);

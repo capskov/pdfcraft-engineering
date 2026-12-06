@@ -1343,7 +1343,7 @@ fn the_navigation_rail_and_modes_align_with_neighboring_controls() {
     let menu = midpoint(Role::MenuItem, "File");
     let mode = midpoint(Role::Tab, "All tools");
     assert!((menu.y - mode.y).abs() <= 2.0, "the modes and menus share a line: {menu:?}, {mode:?}");
-    let pages = midpoint(Role::Button, "Page thumbnails");
+    let pages = midpoint(Role::Button, "Pages");
     let zoom = midpoint(Role::Button, "Zoom in");
     assert!((pages.x - zoom.x).abs() <= 1.0, "the view controls align with the panel icons: {pages:?}, {zoom:?}");
 }

@@ -178,6 +178,9 @@ pub(crate) const TOOLS_WIDTH: f32 = 272.0;
 /// after the splitter); the rail is 52 points wide, so it starts 10 points past the pane to end just inside that edge
 /// and leave the page's margin beyond it to the page.
 const TOOLBAR_INSET: f32 = 10.0;
+const PAGE_DOCK_WIDTH: f32 = 166.0;
+// The expanded thumbnail column is preceded by its icon rail and splitter.
+const PAGE_DOCK_ICON_RAIL: f32 = 53.0;
 
 /// A new install shows page thumbnails at the start edge and leaves tool panels closed.
 pub fn default_workspace(rail_side: DockSide) -> Workspace<PanelId> {
@@ -191,7 +194,7 @@ fn make_workspace(rail_side: DockSide, engineering: bool) -> Workspace<PanelId> 
     let pages = SIDE.iter().position(|panel| *panel == PanelId::Pages).unwrap_or(0);
     let side = Column::new(vec![Group::new(SIDE.to_vec(), if engineering { pages } else { 0 })]).with_iconic(!engineering);
     let (start, end) = if engineering {
-        (vec![side.with_width(166.0), tools], Vec::new())
+        (vec![side.with_width(PAGE_DOCK_WIDTH), tools], Vec::new())
     } else if rail_edge(rail_side) == DockEdge::Start {
         (vec![side, tools], Vec::new())
     } else {
@@ -199,7 +202,7 @@ fn make_workspace(rail_side: DockSide, engineering: bool) -> Workspace<PanelId> 
     };
     let page = Node::split(Axis::X, SplitSize::Ratio(PAGE_SHARE), Node::tabs(vec![PanelId::Document], 0), Node::dock(DockEdge::End, end));
     let root = Node::split(Axis::X, SplitSize::Ratio(START_SHARE), Node::dock(DockEdge::Start, start), page);
-    let inset = if engineering { 166.0 } else { TOOLS_WIDTH };
+    let inset = if engineering { PAGE_DOCK_WIDTH + PAGE_DOCK_ICON_RAIL } else { TOOLS_WIDTH };
     let rect = egui::Rect::from_min_size(egui::pos2(inset + TOOLBAR_INSET, 14.0), egui::vec2(48.0, 400.0));
     let mut workspace = Workspace::new(Layout::new(Some(root), vec![Floating::new(1, toolbar, rect)]));
     if engineering {
@@ -337,7 +340,7 @@ fn side_label(panel: RightPanel) -> String {
     let title = match panel {
         RightPanel::Comments => "Comments",
         RightPanel::Bookmarks => "Bookmarks",
-        RightPanel::Pages => "Page thumbnails",
+        RightPanel::Pages => "Pages",
         RightPanel::Fields => "Form fields",
         RightPanel::Layers => "Layers",
         RightPanel::Attachments => "Attachments",
