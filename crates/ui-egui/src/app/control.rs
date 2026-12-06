@@ -53,7 +53,11 @@ impl PdfCraftApp {
                 };
             }
             ("update_check_at_start", _) => {
-                self.update_check_at_start = value.parse::<bool>().map_err(|_| "update_check_at_start must be true or false")?;
+                let requested = value.parse::<bool>().map_err(|_| "update_check_at_start must be true or false")?;
+                if requested {
+                    return Err("Updates are disabled in this build".into());
+                }
+                self.update_check_at_start = false;
             }
             ("scroll_speed", _) => {
                 self.scroll_speed = scroll_speed::ScrollSpeed::parse(value).ok_or("scroll_speed must be slow, normal, or fast")?;

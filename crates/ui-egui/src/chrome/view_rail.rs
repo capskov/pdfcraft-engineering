@@ -86,8 +86,10 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui) {
 
     IconButton::command(IconId::new("zoom_in"), "view.zoom.in").show(ui);
     IconButton::command(IconId::new("zoom_out"), "view.zoom.out").show(ui);
-    IconButton::command(IconId::new("maximize_2"), "view.fit_toggle").show(ui);
-    IconButton::command(IconId::new("rotate_cw"), "view.rotate.cw").show(ui);
+    // Keep the engineering reader controls on the rail, using the registered page commands.
+    IconButton::command(IconId::new("maximize_2"), "view.fit_one_page").show(ui);
+    IconButton::command(IconId::new("rotate_ccw"), "page.rotate_ccw").show(ui);
+    IconButton::command(IconId::new("rotate_cw"), "page.rotate").show(ui);
 
     // The rows' marks come from the commands' checked state (the catalog), not from here.
     let display_icon = if view.view.display == PageDisplay::Single { "file-text" } else { "columns-2" };

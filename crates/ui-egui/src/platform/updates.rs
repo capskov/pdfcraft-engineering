@@ -12,6 +12,9 @@ use craft::update::updater::{Action, Status};
 
 use crate::PdfCraftApp;
 
+#[cfg(not(target_arch = "wasm32"))]
+const ENGINEERING_UPDATES_ENABLED: bool = false;
+
 /// Where every PdfCraft release is listed.
 pub const RELEASES_PAGE: &str = "https://github.com/storytold/pdfcraft/releases";
 
@@ -19,27 +22,27 @@ impl PdfCraftApp {
     /// Whether the app asks for a newer release on its first frame (off until the desktop app turns it on).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_startup_update_check(&mut self, on: bool) {
-        self.startup_check = on;
+        let _ = on;
+        self.startup_check = false;
     }
 
     /// Help ▸ Check for updates: ask for the latest release. The result dialog opens while the
     /// updater's status is not idle ([`Self::update_logic`]).
     pub fn check_for_updates(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        self.updater.check_now();
-        #[cfg(target_arch = "wasm32")]
-        self.open_url(RELEASES_PAGE);
+        self.notify_tr("Updates are disabled in this build");
     }
 
     /// One frame of the update flow, before the dialog host runs: starts the checks, drives the
     /// startup prompt, shows the result of a check and carries out what they ask for.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn update_logic(&mut self, ctx: &egui::Context) {
-        self.updater.tick(ctx);
-        // Settled on the first frame: a preference turned on later waits for the next start.
-        if std::mem::take(&mut self.startup_check) && self.update_check_at_start {
-            self.updater.check_at_start();
+        // Manual upgrades only. The updater must not run, including queued installs.
+        let _ = std::mem::take(&mut self.startup_check);
+        self.update_check_at_start = false;
+        if !ENGINEERING_UPDATES_ENABLED {
+            return;
         }
+        self.updater.tick(ctx);
         // Answer any closed check-result dialog before `show_update_check`, so dismissing or
         // restarting does not immediately reopen the dialog while `status` is still non-idle.
         let dirty: Vec<usize> = (0..self.views.len()).filter(|&i| self.has_unsaved_work(i)).collect();
