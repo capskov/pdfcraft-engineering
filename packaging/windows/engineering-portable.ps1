@@ -75,7 +75,8 @@ try {
     $cli = Join-Path $buildRoot 'pdfcraft-cli.exe'
     Assert-Pe $gui 2
     Assert-Pe $cli 3
-    $cliVersion = & $cli --version
+    $cliOutput = @(& $cli --version)
+    $cliVersion = if ($cliOutput.Count -gt 0) { [string]$cliOutput[0] } else { "" }
     if ($LASTEXITCODE -ne 0 -or $cliVersion -notmatch ('^pdfcraft-cli ' + [Regex]::Escape($versionBase) + '(?: |$)')) {
         throw "CLI failed to run or has a version different from $versionBase."
     }
