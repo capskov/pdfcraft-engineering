@@ -179,20 +179,34 @@ pub(crate) const TOOLS_WIDTH: f32 = 272.0;
 /// and leave the page's margin beyond it to the page.
 const TOOLBAR_INSET: f32 = 10.0;
 
-/// The arrangement of a new install: Tools at the start edge, the side-panel rail at the window edge,
-/// and the toolbar floating at the start of the page area. The side panels form one collapsed group.
+/// A new install shows page thumbnails at the start edge and leaves tool panels closed.
 pub fn default_workspace(rail_side: DockSide) -> Workspace<PanelId> {
+    make_workspace(rail_side, true)
+}
+
+fn make_workspace(rail_side: DockSide, engineering: bool) -> Workspace<PanelId> {
     let single = |panel| Column::new(vec![Group::new(vec![panel], 0)]);
-    // The rail is one tool column wide: its column keeps the toolbar's grid, never the theme's column width.
-    // The Tools pane opens at production's width (272 points, the old `TOOLS_WIDTH`), not the theme's column width.
-    let (tools, toolbar) = (single(PanelId::Tools).with_width(TOOLS_WIDTH), single(PanelId::Toolbar).with_steps(1));
-    let side = Column::new(vec![Group::new(SIDE.to_vec(), 0)]).with_iconic(true);
-    let (start, end) = if rail_edge(rail_side) == DockEdge::Start { (vec![side, tools], Vec::new()) } else { (vec![tools], vec![side]) };
+    let toolbar = single(PanelId::Toolbar).with_steps(1);
+    let tools = single(PanelId::Tools).with_width(TOOLS_WIDTH);
+    let pages = SIDE.iter().position(|panel| *panel == PanelId::Pages).unwrap_or(0);
+    let side = Column::new(vec![Group::new(SIDE.to_vec(), if engineering { pages } else { 0 })]).with_iconic(!engineering);
+    let (start, end) = if engineering {
+        (vec![side.with_width(166.0), tools], Vec::new())
+    } else if rail_edge(rail_side) == DockEdge::Start {
+        (vec![side, tools], Vec::new())
+    } else {
+        (vec![tools], vec![side])
+    };
     let page = Node::split(Axis::X, SplitSize::Ratio(PAGE_SHARE), Node::tabs(vec![PanelId::Document], 0), Node::dock(DockEdge::End, end));
     let root = Node::split(Axis::X, SplitSize::Ratio(START_SHARE), Node::dock(DockEdge::Start, start), page);
-    let rect = egui::Rect::from_min_size(egui::pos2(TOOLS_WIDTH + TOOLBAR_INSET, 14.0), egui::vec2(48.0, 400.0));
-    let floating = Floating::new(1, toolbar, rect);
-    Workspace::new(Layout::new(Some(root), vec![floating]))
+    let inset = if engineering { 166.0 } else { TOOLS_WIDTH };
+    let rect = egui::Rect::from_min_size(egui::pos2(inset + TOOLBAR_INSET, 14.0), egui::vec2(48.0, 400.0));
+    let mut workspace = Workspace::new(Layout::new(Some(root), vec![Floating::new(1, toolbar, rect)]));
+    if engineering {
+        // Keep the Tools pane's normal dock position when the user later clicks All tools.
+        let _ = workspace.set_visible(PanelId::Tools, false, None, false, permissions);
+    }
+    workspace
 }
 
 /// The floating quick toolbar sits in the left margin of the page area, as production's does. The page area starts where
@@ -1025,7 +1039,7 @@ fn read_docking(saved: &Value) -> Option<Old> {
 
 /// The workspace `old` stands for, with its pixel widths when `widths`.
 fn build(old: &Old, right: Option<RightPanel>, widths: bool) -> Option<Workspace<PanelId>> {
-    let mut workspace = default_workspace(old.rail);
+    let mut workspace = make_workspace(old.rail, false);
     let apply = |workspace: &mut Workspace<PanelId>, action| workspace.apply(action, false, permissions).ok();
     if old.tools_right {
         let to = edge_target(&workspace, DockEdge::End);
@@ -1076,6 +1090,9 @@ mod tests {
             let workspace = default_workspace(side);
             assert!(workspace.layout().validate().is_ok());
             assert_eq!(edge_of(&workspace, PanelId::Toolbar), None);
+            assert_eq!(edge_of(&workspace, PanelId::Pages), Some(DockEdge::Start));
+            assert_eq!(right_of(&workspace), Some(RightPanel::Pages));
+            assert!(!workspace.layout().contains(&PanelId::Tools));
             assert!(workspace.layout().floating.iter().any(|window| window.contains(&PanelId::Toolbar)));
         }
     }

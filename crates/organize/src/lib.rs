@@ -573,23 +573,35 @@ pub fn duplicate_pages(doc: &mut Document, indices: &[usize], at: Option<usize>)
     import_pages(doc, &src, &order, at.unwrap_or(last + 1)).map(|_| ())
 }
 
-/// Replace Pages: the content of `targets` (in order) is replaced by that of `src_pages` of
-/// `src`. As in Acrobat, only what the page shows changes (contents, resources and page boxes);
-/// the original pages' links, comments, form widgets and the bookmarks pointing at them stay.
+/// Replace the content of the paired pages, retaining the original page objects and their
+/// annotations and destinations. If counts differ, remove unmatched targets or insert unmatched
+/// source pages after the last target. Unselected pages stay in relative order.
+/// Like other structural edits, run this on a working copy and discard it on error.
 pub fn replace_pages(doc: &mut Document, targets: &[usize], src: &Document, src_pages: &[usize]) -> Result<(), OrganizeError> {
     let n = page_count(doc)?;
     check(targets, n)?;
-    if targets.len() != src_pages.len() || targets.is_empty() {
-        return Err(OrganizeError::Invalid(format!("{} pages can't replace {}", src_pages.len(), targets.len())));
+    let Some(last_target) = targets.iter().copied().max() else {
+        return Err(OrganizeError::Invalid("select at least one original page".into()));
+    };
+    if src_pages.is_empty() {
+        return Err(OrganizeError::Invalid("select at least one replacement page".into()));
     }
-    let imported = import_pages(doc, src, src_pages, n)?;
+    if targets.iter().collect::<std::collections::HashSet<_>>().len() != targets.len() {
+        return Err(OrganizeError::Invalid("original pages must not repeat".into()));
+    }
+
+    let paired = targets.len().min(src_pages.len());
+    let extra = src_pages.len() - paired;
+    // Surplus pages have real incoming widgets, so do not merge those with target fields of the same name.
+    let conflicts = if extra == 0 { FieldConflicts::Merge } else { FieldConflicts::Rename };
+    import_pages_with(doc, src, src_pages, n, conflicts)?;
     let all = walk(doc)?;
     const SHOWN: [&[u8]; 8] = [b"Contents", b"Resources", b"MediaBox", b"CropBox", b"BleedBox", b"TrimBox", b"ArtBox", b"Rotate"];
-    for (t, new) in targets.iter().zip(&imported) {
-        // The imported page with its inherited attributes resolved.
-        let (_, inherited) = all.iter().find(|(r, _)| r == new).cloned().unwrap_or((*new, Dict::new()));
+    for (i, &t) in targets.iter().take(paired).enumerate() {
+        // Import appends in source order. Use this walk's inherited attributes without scanning it again for each page.
+        let (new, inherited) = all.get(n + i).ok_or_else(|| OrganizeError::Invalid("an imported page disappeared".into()))?;
         let src_dict = doc.get(*new).as_dict().cloned().unwrap_or_default();
-        let target = all[*t].0;
+        let target = all[t].0;
         doc.update_dict(target, |d| {
             for k in SHOWN {
                 match src_dict.get(k).or_else(|| inherited.get(k)) {
@@ -601,8 +613,14 @@ pub fn replace_pages(doc: &mut Document, targets: &[usize], src: &Document, src_
             }
         })?;
     }
-    // Drop the temporary copies (always the last pages now).
-    delete_pages(doc, &(n..n + imported.len()).collect::<Vec<_>>())
+    // Discard the temporary copies and any original slots with no matching replacement.
+    let removed: Vec<_> = targets[paired..].iter().copied().chain(n..n + paired).collect();
+    delete_pages(doc, &removed)?;
+    if extra != 0 && last_target + 1 < n {
+        let surplus: Vec<_> = (n..n + extra).collect();
+        move_pages(doc, &surplus, last_target + 1)?;
+    }
+    Ok(())
 }
 
 /// Insert a blank page of `width × height` points at position `at` (0 = before the first page).

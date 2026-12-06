@@ -570,6 +570,13 @@ impl PageRenderer {
         self.pdf.as_ref().map(|p| p.pages().len()).unwrap_or(0)
     }
 
+    /// A conservative clockwise correction from the displayed text, with no bitmap or OCR.
+    /// Distinguish missing text from mixed, vertical, truncated or otherwise unclear text.
+    pub fn page_direction_correction(&self, page: usize) -> crate::PageDirection {
+        let Some(pdf) = self.pdf.as_ref() else { return crate::PageDirection::Uncertain };
+        catch_unwind(AssertUnwindSafe(|| crate::page_direction::correction(pdf, page, &self.settings))).unwrap_or(crate::PageDirection::Uncertain)
+    }
+
     /// Snapshot the work counters collected by this renderer.
     pub fn stats(&self) -> RenderStats {
         self.stats

@@ -2441,7 +2441,7 @@ fn split_from_organize_grid_context_menu() {
 #[test]
 fn split_from_pages_panel_context_menu_on_page_one_falls_back_to_pages() {
     let mut h = harness(4, |app| app.set_option(&egui::Context::default(), "panel", "pages").unwrap());
-    let thumb = h.get_all_by_label("Page 1").max_by(|a, b| a.rect().left().total_cmp(&b.rect().left())).unwrap();
+    let thumb = h.get_by_role_and_label(Role::ListItem, "Page 1");
     thumb.click_button(egui::PointerButton::Secondary);
     h.run_steps(2);
     h.get_all_by_label("Split document…").last().unwrap().click();
@@ -2456,7 +2456,7 @@ fn split_from_pages_panel_context_menu_with_multi_selection() {
     // Select pages 2 and 4 (indices 1 and 3)
     h.state_mut().views[0].select_pages(&[1, 3]);
     h.run_steps(2);
-    let thumb = h.get_all_by_label("Page 2").max_by(|a, b| a.rect().left().total_cmp(&b.rect().left())).unwrap();
+    let thumb = h.get_by_role_and_label(Role::ListItem, "Page 2");
     thumb.click_button(egui::PointerButton::Secondary);
     h.run_steps(2);
     h.get_all_by_label("Split document…").last().unwrap().click();
@@ -3138,6 +3138,7 @@ fn replace_pages_dialog_swaps_page_content() {
     });
     h.run_steps(3);
     h.get_by_role_and_label(Role::Dialog, "Replace Pages");
+    type_spin(&mut h, "Replacement: last page", "5");
     type_spin(&mut h, "Replacement: pages of other.pdf", "5");
     egui_kittest::kittest::Queryable::get_by_label(&h, "OK").click();
     h.run_steps(3);
@@ -3191,7 +3192,7 @@ fn replace_split_selection_keeps_the_unchecked_page() {
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.open_bytes(&egui::Context::default(), "original.pdf", None, sized(3, 200, 300, "Original")).unwrap();
         app.views[0].select_pages(selected);
-        app.start_replace(&egui::Context::default(), "other.pdf".into(), sized(5, 400, 500, "Replacement"));
+        app.start_replace(&egui::Context::default(), "other.pdf".into(), sized(10, 400, 500, "Replacement"));
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             app
@@ -3228,6 +3229,19 @@ fn replace_split_selection_keeps_the_unchecked_page() {
     adjacent.run_steps(3);
     assert_eq!(texts_of(adjacent.state(), 0), ["Original 1", "Replacement 1", "Replacement 2"]);
     assert_eq!(sizes(adjacent.state()), [(200, 300), (400, 500), (400, 500)]);
+
+    // Selecting all three originals with independent source ranges can shrink and expand.
+    for replacements in [2, 10] {
+        let mut resized = open(&[0, 1, 2]);
+        type_spin(&mut resized, "Replacement: last page", &replacements.to_string());
+        egui_kittest::kittest::Queryable::get_by_label(&resized, "OK").click();
+        resized.run_steps(3);
+        let expected: Vec<_> = (1..=replacements).map(|i| format!("Replacement {i}")).collect();
+        assert_eq!(texts_of(resized.state(), 0), expected);
+        resized.state_mut().undo(&egui::Context::default());
+        resized.run_steps(2);
+        assert_eq!(texts_of(resized.state(), 0), ["Original 1", "Original 2", "Original 3"]);
+    }
 }
 
 #[test]

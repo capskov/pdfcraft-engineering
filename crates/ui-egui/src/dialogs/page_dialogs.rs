@@ -293,41 +293,46 @@ impl ReplaceSource {
         if (from, to) == self.opening { self.pages.clone() } else { (from.saturating_sub(1)..to).collect() }
     }
 
+    /// The independent 1-based range from the replacement file.
+    fn source_span(fields: &DialogFields) -> (usize, usize) {
+        let page = |key| fields.int(key).map_or(1, |n| n.max(1) as usize);
+        (page("src_from"), page("src_to"))
+    }
+
     fn dialog<'b>(&self, fields: &'b mut DialogFields) -> ParamDialog<'b> {
-        let n = self.pages(fields).len().max(1);
-        let max_start = (self.src_pages.saturating_sub(n) + 1).max(1);
-        let src_from = fields.int("src_from").map_or(1, |s| s.max(1) as usize).min(max_start);
-        fields.set("src_from", src_from as i64);
         let (from, to) = span(fields);
-        let fits = n <= self.src_pages && from <= to;
+        let (src_from, src_to) = Self::source_span(fields);
+        let fits = from <= to && to <= self.count && src_from <= src_to && src_to <= self.src_pages;
         let count = self.count.max(1) as i64;
+        let source_count = self.src_pages.max(1) as i64;
+        let old = if (from, to) == self.opening { self.pages.len() } else { to.saturating_sub(from).saturating_add(1) };
+        let new = src_to.saturating_sub(src_from).saturating_add(1);
+        let total = self.count.saturating_sub(old).saturating_add(new);
+        let message = if fits {
+            fmt(
+                tl!("Replace {old} pages with {new}. Total pages: {before} → {after}."),
+                &[("old", &old.to_string()), ("new", &new.to_string()), ("before", &count.to_string()), ("after", &total.to_string())],
+            )
+        } else {
+            tl!("Enter valid original and replacement page ranges.").to_string()
+        };
         let params = vec![
             Param::new("from", tl!("Original: replace pages"), ParamKind::int(Some(1), Some(count), 1)),
             Param::new("to", tl!("to"), ParamKind::int(Some(1), Some(count), count)),
-            Param::new(
-                "src_from",
-                fmt(tl!("Replacement: pages of {name}"), &[("name", &self.name)]),
-                ParamKind::int(Some(1), Some(max_start as i64), 1),
-            ),
-            Param::read_only_text(
-                "totals",
-                "",
-                fmt(
-                    tl!("Original: {n} pages. Replacement: pages {a} to {b} of {m}."),
-                    &[
-                        ("n", &count.to_string()),
-                        ("a", &src_from.to_string()),
-                        ("b", &(src_from + n.saturating_sub(1)).to_string()),
-                        ("m", &self.src_pages.to_string()),
-                    ],
-                ),
-            )
+            Param::new("src_from", fmt(tl!("Replacement: pages of {name}"), &[("name", &self.name)]), ParamKind::int(Some(1), Some(source_count), 1)),
+            Param::new("src_to", tl!("Replacement: last page"), ParamKind::int(Some(1), Some(source_count), source_count)),
+            Param::custom("totals", "", move |ui, _, _| {
+                let text = Text::new(message.clone());
+                if !fits || old != new { text.tone(Tone::Bad).show(ui) } else { text.show(ui) }
+            })
             .full_width(),
         ];
-        let note = if fits {
-            tl!("Only the page content changes: links, comments, form fields and bookmarks on the original pages stay.")
+        let note = if old > new {
+            tl!("Original pages without a replacement are removed, including their comments and links.")
+        } else if old < new {
+            tl!("Extra replacement pages are inserted after the last original page selected.")
         } else {
-            tl!("The replacement file doesn't have that many pages.")
+            tl!("Only the page content changes: links, comments, form fields and bookmarks on the original pages stay.")
         };
         ParamDialog::new(REPLACE, tl!("Replace Pages"), params).ok_enabled(fits).footer_note(note).values(Bind::bound(fields))
     }
@@ -412,9 +417,14 @@ impl PdfCraftApp {
         let pages = self.views[i].target_pages();
         let opening = (pages.first().map_or(1, |p| p + 1), pages.last().map_or(1, |p| p + 1));
         let target = self.pick_target(Some(id));
+        let initial_end = pages.len().min(src_pages).max(1);
         let source = Arc::new(ReplaceSource { name, bytes, src_pages, count, pages, opening, target });
-        let seeds =
-            vec![("from", FieldValue::from(opening.0 as i64)), ("to", FieldValue::from(opening.1 as i64)), ("src_from", FieldValue::from(1i64))];
+        let seeds = vec![
+            ("from", FieldValue::from(opening.0 as i64)),
+            ("to", FieldValue::from(opening.1 as i64)),
+            ("src_from", FieldValue::from(1i64)),
+            ("src_to", FieldValue::from(initial_end as i64)),
+        ];
         self.replace_source = Some(source.clone());
         self.open_page_dialog(ctx, REPLACE, seeds, move |fields| source.dialog(fields));
     }
@@ -478,16 +488,18 @@ impl PdfCraftApp {
                 // The pages belong to the document the dialog was opened on (#167).
                 && self.still_pick_target(source.target)
             {
-                let pages = source.pages(&result.fields);
-                let src_from = result.fields.int("src_from").map_or(1, |s| s.max(1) as usize);
-                let n = pages.len();
+                let (from, to) = span(&result.fields);
+                let (src_from, src_to) = ReplaceSource::source_span(&result.fields);
+                if from > to || to > source.count || src_from > src_to || src_to > source.src_pages {
+                    return;
+                }
                 self.apply_edit(
                     ctx,
                     Edit::ReplacePages {
-                        pages,
+                        pages: source.pages(&result.fields),
                         name: source.name.clone(),
                         bytes: source.bytes.clone(),
-                        src_pages: (src_from - 1..src_from - 1 + n).collect(),
+                        src_pages: (src_from - 1..src_to).collect(),
                     },
                 );
             }

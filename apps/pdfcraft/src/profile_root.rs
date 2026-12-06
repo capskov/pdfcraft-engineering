@@ -8,14 +8,14 @@ use craft_nightly::AppProfileSpec;
 pub const NIGHTLY_FLATPAK_ID: &str = "ai.storyteller.pdfcraft.nightly";
 
 /// The app id eframe derives stable's storage folder from.
-const STABLE_APP_ID: &str = "ai.storyteller.pdfcraft";
+const STABLE_APP_ID: &str = pdfcraft_ui_egui::ENGINEERING_APP_ID;
 
 /// The subfolder autosave and recovery write inside a nightly profile.
 pub const AUTOSAVE: &str = "autosave";
 
-const STABLE_DIR_NAMES: [&str; 3] = ["pdfcraft", "PdfCraft", "PrintCraft"];
-const FORBIDDEN_ENV_VARS: [&str; 1] = ["PDFCRAFT_CONFIG_DIR"];
-const PORTABLE_MARKERS: [&str; 3] = ["portable.txt", "PdfCraft.portable", "PdfCraftData"];
+const STABLE_DIR_NAMES: [&str; 5] = ["pdfcraft", "PdfCraft", "PrintCraft", "pdfcraft-engineering", "PdfCraftEngineering"];
+const FORBIDDEN_ENV_VARS: [&str; 1] = ["PDFCRAFT_ENGINEERING_CONFIG_DIR"];
+const PORTABLE_MARKERS: [&str; 3] = ["portable.txt", "PdfCraftEngineering.portable", "PdfCraftEngineeringData"];
 const PROFILE_FOLDERS: [&str; 5] = [AUTOSAVE, "logs", "single-instance", "dictionary", "Digital IDs"];
 
 /// Builds PDFCraft's [`AppProfileSpec`] for `craft_nightly` validation.
@@ -113,7 +113,7 @@ mod tests {
         assert_eq!(spec.app_id, "pdfcraft");
         assert_eq!(spec.display_name, "PdfCraft");
         assert_eq!(spec.stable_dir_names, &STABLE_DIR_NAMES);
-        assert_eq!(spec.stable_package_id, "ai.storyteller.pdfcraft");
+        assert_eq!(spec.stable_package_id, pdfcraft_ui_egui::ENGINEERING_APP_ID);
         assert_eq!(spec.nightly_package_id, NIGHTLY_FLATPAK_ID);
         assert_eq!(nightly_flatpak_id(spec.app_id), NIGHTLY_FLATPAK_ID);
         assert_eq!(spec.profile_root_env, None);

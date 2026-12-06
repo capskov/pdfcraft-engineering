@@ -253,15 +253,35 @@ pub struct TesseractCli {
     /// The timeout and the output cap are fields so tests can shorten them.
     timeout: Duration,
     max_output: u64,
+    direction_sample: bool,
     /// Whether `--list-langs` has succeeded yet: 0 untried, 1 yes, 2 no.
     probed: AtomicU8,
     langs: Mutex<Vec<(String, String)>>,
 }
 
 impl TesseractCli {
+    /// The locally installed recognizer for tiny direction samples. Never use the ordinary
+    /// OCR job's two-minute deadline or large output allowance for an orientation sample.
+    pub fn for_direction() -> Option<Self> {
+        let program = locate(std::env::var_os("PDFCRAFT_TESSERACT"), path_search)?;
+        let mut t = Self::new(program);
+        t.timeout = Duration::from_millis(1_250);
+        t.max_output = 64 * 1024;
+        t.direction_sample = true;
+        t.refresh().ok()?;
+        Some(t)
+    }
+
     /// The program at `path` (a user preference; never taken from document data).
     pub fn new(program: PathBuf) -> TesseractCli {
-        TesseractCli { program, timeout: TIMEOUT, max_output: MAX_OUTPUT, probed: AtomicU8::new(0), langs: Mutex::new(Vec::new()) }
+        TesseractCli {
+            program,
+            timeout: TIMEOUT,
+            max_output: MAX_OUTPUT,
+            direction_sample: false,
+            probed: AtomicU8::new(0),
+            langs: Mutex::new(Vec::new()),
+        }
     }
 
     /// The program this engine runs (`ocr_status` names it).
@@ -485,7 +505,12 @@ impl Recognizer for TesseractCli {
             f.write_all(&png).map_err(|e| OcrError::Process(format!("writing the image failed: {e}")))?;
         }
         // Fixed argv, no shell: tesseract <png> stdout -l <lang> tsv.
-        let tsv = self.run(&[&png_path.to_string_lossy(), "stdout", "-l", lang, "tsv"], self.timeout, self.max_output)?;
+        let input = png_path.to_string_lossy();
+        let tsv = if self.direction_sample {
+            self.run(&[&input, "stdout", "-l", lang, "--psm", "6", "tsv"], self.timeout, self.max_output)?
+        } else {
+            self.run(&[&input, "stdout", "-l", lang, "tsv"], self.timeout, self.max_output)?
+        };
         let (lines, truncated) = parse_tsv_bounded(&tsv);
         if truncated {
             return Err(OcrError::Recognize(format!("the {MAX_WORDS}-word limit was exceeded; the incomplete reading was rejected")));

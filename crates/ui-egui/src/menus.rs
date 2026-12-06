@@ -179,6 +179,7 @@ const PAGES: &[&str] = &[
     SEP,
     "page.rotate",
     "page.rotate_ccw",
+    "page.auto_orient",
     "page.rotate_dialog",
     "page.reverse",
     SEP,
@@ -218,8 +219,7 @@ const SIGN: &[&str] = &[
     "sign.panel",
 ];
 const WINDOW: &[&str] = &["view.next_tab", "view.previous_tab"];
-const HELP: &[&str] =
-    &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", "help.discord", SEP, "help.about"];
+const HELP: &[&str] = &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", "help.discord", SEP, "help.about"];
 
 /// Where the menu bar lists command `id`: the English titles of its menu and submenu, top menu first,
 /// as [`MenuBar`] builds them. The shortcuts window groups its rows by them. `None` for a command

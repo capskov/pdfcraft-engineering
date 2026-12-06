@@ -2839,8 +2839,30 @@ fn replace_pages_swaps_content_but_keeps_annotations() {
     assert_eq!(labels(&doc), ["Page 1", "Page 3", "Page 3"]);
     let p2 = doc.get(pages(&doc).unwrap()[1].obj);
     assert!(p2.as_dict().unwrap().contains(b"Annots"), "the original page's annotations stay");
-    let mut doc = doc;
-    assert!(replace_pages(&mut doc, &[0, 1], &src, &[0]).is_err(), "counts must match");
+}
+
+#[test]
+fn replace_pages_can_shrink_or_grow_and_keeps_unselected_pages_in_order() {
+    let src = open(fixture());
+    let mut smaller = open(fixture());
+    replace_pages(&mut smaller, &[0, 2], &src, &[1]).unwrap();
+    let smaller = open(write_full(&smaller, &SaveOptions::default()).unwrap());
+    assert_eq!(labels(&smaller), ["Page 2", "Page 2"]);
+
+    let mut larger = open(fixture());
+    replace_pages(&mut larger, &[1], &src, &[2, 1, 0]).unwrap();
+    let larger = open(write_full(&larger, &SaveOptions::default()).unwrap());
+    assert_eq!(labels(&larger), ["Page 1", "Page 3", "Page 2", "Page 1", "Page 3"]);
+}
+
+#[test]
+fn replace_pages_refuses_empty_ranges_and_repeated_targets() {
+    let src = open(fixture());
+    let mut doc = open(fixture());
+    assert!(replace_pages(&mut doc, &[0, 0], &src, &[2]).is_err());
+    assert!(replace_pages(&mut doc, &[0], &src, &[]).is_err());
+    assert!(replace_pages(&mut doc, &[], &src, &[0]).is_err());
+    assert_eq!(labels(&doc), ["Page 1", "Page 2", "Page 3"]);
 }
 
 #[test]

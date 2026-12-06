@@ -447,6 +447,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("bookmark.from_text_styles", "New bookmarks from text styles…", PAGES, None, Assembly, "list"),
     c("page.rotate", "Rotate pages clockwise", PAGES, None, Assembly, "rotate_cw"),
     c("page.rotate_ccw", "Rotate pages counterclockwise", PAGES, None, Assembly, "rotate_ccw"),
+    c("page.auto_orient", "Check page direction…", PAGES, None, Assembly, "rotate_cw"),
     c("page.delete", "Delete pages", PAGES, None, Assembly, "trash-2"),
     c("page.insert_blank", "Insert blank page", PAGES, None, Assembly, "new_file"),
     c("page.rotate_dialog", "Rotate pages…", PAGES, None, Assembly, "rotate_cw"),

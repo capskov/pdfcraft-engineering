@@ -26,8 +26,8 @@ use crate::PdfCraftApp;
 pub const AUTOSAVE_SECS: f64 = 60.0;
 
 /// The folder an earlier PdfCraft kept its recovery entries in (the portable data folder's
-/// `Recovery`, else `~/Library/Application Support/PdfCraft/Recovery` on macOS,
-/// `%LOCALAPPDATA%\PdfCraft\Recovery` on Windows, `$XDG_DATA_HOME/pdfcraft/recovery` elsewhere).
+/// `Recovery`, else `~/Library/Application Support/PdfCraftEngineering/Recovery` on macOS,
+/// `%LOCALAPPDATA%\PdfCraftEngineering\Recovery` on Windows, `$XDG_DATA_HOME/pdfcraft-engineering/recovery` elsewhere).
 /// What a crash left there is adopted into the current folder.
 pub fn default_dir() -> Option<PathBuf> {
     if let Some(root) = crate::settings::nightly_profile_root() {
@@ -38,11 +38,11 @@ pub fn default_dir() -> Option<PathBuf> {
     }
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(target_os = "macos") {
-        env("HOME").map(|h| h.join("Library/Application Support/PdfCraft/Recovery"))
+        env("HOME").map(|h| h.join("Library/Application Support").join(crate::ENGINEERING_DATA_FOLDER).join("Recovery"))
     } else if cfg!(windows) {
-        env("LOCALAPPDATA").map(|d| d.join("PdfCraft").join("Recovery"))
+        env("LOCALAPPDATA").map(|d| d.join(crate::ENGINEERING_DATA_FOLDER).join("Recovery"))
     } else {
-        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("pdfcraft/recovery"))
+        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join(crate::ENGINEERING_DATA_SLUG).join("recovery"))
     }
 }
 
@@ -55,7 +55,7 @@ pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
     }
     let portable = crate::settings::portable_dir();
     let mode = if portable.is_some() { SettingsMode::SelfContained } else { SettingsMode::Platform };
-    let dir = recovery_dir("PdfCraft", "pdfcraft", portable.as_deref(), mode, |k| std::env::var_os(k))?;
+    let dir = recovery_dir(crate::ENGINEERING_DATA_FOLDER, crate::ENGINEERING_DATA_SLUG, portable.as_deref(), mode, |k| std::env::var_os(k))?;
     if let Some(legacy) = default_dir() {
         let _ = adopt_legacy_recovery(&legacy, &dir);
     }
@@ -64,7 +64,7 @@ pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
 
 /// The OCR Verify screen's per-language user dictionary folder, next to the recovery store:
 /// the portable data folder's `Dictionary` in portable mode, otherwise
-/// `…/PdfCraft/Dictionary` in the platform's per-user data folder. `None` where files are not
+/// `…/PdfCraftEngineering/Dictionary` in the platform's per-user data folder. `None` where files are not
 /// kept (the web build).
 pub fn default_dictionary_dir() -> Option<PathBuf> {
     if let Some(root) = crate::settings::nightly_profile_root() {
@@ -75,11 +75,11 @@ pub fn default_dictionary_dir() -> Option<PathBuf> {
     }
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(target_os = "macos") {
-        env("HOME").map(|h| h.join("Library/Application Support/PdfCraft/Dictionary"))
+        env("HOME").map(|h| h.join("Library/Application Support").join(crate::ENGINEERING_DATA_FOLDER).join("Dictionary"))
     } else if cfg!(windows) {
-        env("LOCALAPPDATA").map(|d| d.join("PdfCraft").join("Dictionary"))
+        env("LOCALAPPDATA").map(|d| d.join(crate::ENGINEERING_DATA_FOLDER).join("Dictionary"))
     } else {
-        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("pdfcraft/dictionary"))
+        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join(crate::ENGINEERING_DATA_SLUG).join("dictionary"))
     }
 }
 

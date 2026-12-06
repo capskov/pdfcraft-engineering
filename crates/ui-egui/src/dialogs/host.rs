@@ -95,6 +95,7 @@ fn results(app: &mut PdfCraftApp, ctx: &egui::Context) {
     app.print_pass(ctx);
     app.recognize_text_pass(ctx);
     app.enhance_scan_pass(ctx);
+    app.page_direction_pass(ctx);
     // Workflows.
     crate::optimize_ui::pass(app, ctx);
     crate::create_ui::pass(app);

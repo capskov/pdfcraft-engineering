@@ -267,6 +267,7 @@ impl PdfCraftApp {
             space_audit_jobs: queue(&host, &wake, "pdfcraft-space-audit"),
             optimize_jobs: queue(&host, &wake, "pdfcraft-optimize"),
             scan_cleans: queue(&host, &wake, "pdfcraft-scan-clean"),
+            page_directions: queue(&host, &wake, "pdfcraft-page-direction"),
             export_jobs: queue(&host, &wake, "pdfcraft-export"),
             font_scan: queue(&host, &wake, "pdfcraft-font-scan"),
             print_tasks: print_ui::PrintTasks::new(host.jobs_shared().clone(), wake.clone()),
@@ -308,9 +309,9 @@ impl PdfCraftApp {
             blank_paper: crate::paper::Paper::system(),
             mode_override: None,
             left: LeftPanel::AllTools,
-            last_right: RightPanel::Comments,
+            last_right: RightPanel::Pages,
             notice_inset: 0.0,
-            toolbar_tools_open: true,
+            toolbar_tools_open: false,
             default_tools_width: crate::panels::side_panels::TOOLS_WIDTH,
             right_before_read: None,
             comments_panel_closed: false,
@@ -324,8 +325,8 @@ impl PdfCraftApp {
             recent_colours: Default::default(),
             colour_picks: Default::default(),
             hotbar: Default::default(),
-            // A fresh install follows the desktop's appearance (#1248); saved settings override.
-            theme_preference: craft::theme::ModeChoice::System,
+            // A fresh install starts in the light gray-blue theme; saved settings override.
+            theme_preference: craft::theme::ModeChoice::Light,
             suite: craft::theme_store::SuiteClient::memory(),
             reading_colors: Default::default(),
             show_page_edge_shadows: true,
@@ -475,6 +476,8 @@ impl PdfCraftApp {
             optimize_run: None,
             scan_clean_draft: scan_clean_ui::ScanCleanDraft::default(),
             scan_clean_run: None,
+            page_direction_run: None,
+            page_direction_preview: None,
             page_clipboard: None,
             comment_clipboard: None,
             object_clipboard: None,
@@ -585,7 +588,7 @@ impl PdfCraftApp {
             .density(craft::theme::Size::Comfortable)
             .direction(direction)
             .scale(Scale::new(crate::ui_scale::zoom(self.ui_scale, system, native)));
-        if let Ok(theme) = craft::theme::ThemeId::parse("craft.graphite") {
+        if let Ok(theme) = craft::theme::ThemeId::parse("craft.breeze") {
             root.set_theme(theme);
         }
         root.sizes = Arc::clone(sizes);
@@ -733,12 +736,8 @@ impl eframe::App for PdfCraftApp {
         self.save_settings();
     }
 
-    /// Starts an update that waits for the exit. On macOS the process ends before the app is dropped.
+    /// Finishes the desktop session; engineering builds never apply a staged update.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if !crate::settings::is_nightly() {
-            self.updater.start_pending_update();
-        }
         if let Some(at_exit) = self.at_exit.take() {
             at_exit();
         }
@@ -860,6 +859,7 @@ impl PdfCraftApp {
         self.poll_ocr(ctx);
         self.poll_optimize();
         self.poll_scan_clean();
+        self.poll_page_direction(ctx);
         self.poll_action();
         // The OCR Verify screen's runs and re-reads may have finished while no frame was drawn.
         let verify = self.verify_jobs.counts();

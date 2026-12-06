@@ -25,9 +25,8 @@ const DELAY_LOADED: [&str; 2] = ["windows.data.pdf.dll", "prntvpt.dll"];
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/build_channel.rs");
-    println!("cargo:rerun-if-changed=../../assets/app-icon/pdfcraft.ico");
+    println!("cargo:rerun-if-changed=../../assets/app-icon/engineering.ico");
     println!("cargo:rerun-if-changed=../../assets/app-icon/pdfcraft-nightly.ico");
-    println!("cargo:rerun-if-changed=../../assets/app-icon/pdfcraft-document.ico");
     println!("cargo:rerun-if-changed=src/windows_manifest.rs");
     println!("cargo:rerun-if-env-changed=PDFCRAFT_REQUIRE_WINRES");
     println!("cargo:rerun-if-env-changed=PDFCRAFT_BUILD_SHA");
@@ -71,16 +70,16 @@ fn main() {
     let mut res = winresource::WindowsResource::new();
     res.set_icon(build_channel::windows_icon_path(nightly))
         .set_manifest(windows_manifest::WINDOWS_MANIFEST)
-        .set("ProductName", if nightly { "PdfCraft Nightly" } else { "PdfCraft" })
-        .set("FileDescription", if nightly { "PdfCraft Nightly PDF workbench" } else { "PdfCraft PDF workbench" })
+        .set("ProductName", if nightly { "PdfCraft Nightly" } else { "PDFCraft Engineering" })
+        .set("FileDescription", if nightly { "PdfCraft Nightly PDF workbench" } else { "PDFCraft Engineering PDF workbench" })
         .set("LegalCopyright", "Copyright (c) the PdfCraft contributors. MIT OR Apache-2.0.")
-        .set("OriginalFilename", "pdfcraft.exe")
+        .set("OriginalFilename", if nightly { "pdfcraft.exe" } else { "PDFCraft-Engineering.exe" })
         .set("InternalName", "pdfcraft");
     if nightly {
         // The Launcher verifies the PE ProductVersion against the exact feed identity, not FileVersion.
         res.set("ProductVersion", &built_version);
     } else {
-        res.set_icon_with_id("../../assets/app-icon/pdfcraft-document.ico", "2");
+        res.set_icon_with_id("../../assets/app-icon/engineering.ico", "2");
     }
     if let Err(e) = res.compile() {
         if std::env::var_os("PDFCRAFT_REQUIRE_WINRES").is_some() {

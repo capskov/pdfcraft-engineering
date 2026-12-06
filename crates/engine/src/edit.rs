@@ -59,8 +59,8 @@ pub enum Edit {
         name: String,
         hidden: bool,
     },
-    /// Replace Pages: the content of `pages` is replaced by `src_pages` of another PDF; the
-    /// pages' links, comments and bookmarks stay.
+    /// Replace original pages with pages from another PDF. Paired originals retain their
+    /// links, comments and bookmarks; surplus originals are removed or surplus sources inserted.
     ReplacePages {
         pages: Vec<usize>,
         name: String,

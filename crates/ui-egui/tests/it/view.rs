@@ -839,6 +839,40 @@ fn rail_page_display_menu_offers_acrobats_view_choices() {
 }
 
 #[test]
+fn engineering_full_page_mode_resumes_wheel_paging_after_zoom() {
+    let mut h = harness(&[("zoom", "400")]);
+    assert!(h.execute("view.fit_one_page"));
+    h.run_steps(5);
+    let view = &h.state().views[0];
+    assert!(!view.continuous());
+    assert!(view.viewport_rect().contains_rect(view.page_screen_rect(0).unwrap()));
+    let at = view.viewport_rect().center();
+    h.hover_at(at);
+    h.run_steps(1);
+    h.event(wheel(MouseWheelUnit::Line, -1.0, TouchPhase::Move));
+    h.run_steps(5);
+    assert_eq!(h.state().views[0].current(), 1);
+
+    h.state_mut().set_option(&egui::Context::default(), "zoom", "400").unwrap();
+    h.run_steps(5);
+    let before = rect(&h, 1).unwrap();
+    h.hover_at(at);
+    h.run_steps(1);
+    h.event(wheel(MouseWheelUnit::Line, -1.0, TouchPhase::Move));
+    h.run_steps(6);
+    assert_eq!(h.state().views[0].current(), 1, "zoomed page scrolls before leaving it");
+    assert_ne!(before.top(), rect(&h, 1).unwrap().top());
+    assert!(h.execute("view.fit_one_page"));
+    h.run_steps(5);
+    let at = h.state().views[0].viewport_rect().center();
+    h.hover_at(at);
+    h.run_steps(1);
+    h.event(wheel(MouseWheelUnit::Line, -1.0, TouchPhase::Move));
+    h.run_steps(5);
+    assert_eq!(h.state().views[0].current(), 2);
+}
+
+#[test]
 fn actual_size_fit_width_and_fit_page() {
     let mut h = harness(&[]);
     let pt = 96.0 / 72.0;

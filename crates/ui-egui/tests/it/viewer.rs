@@ -2134,6 +2134,24 @@ fn pages_panel_thumbnails_have_a_context_menu() {
     assert_eq!(h.state().page_clipboard.as_ref().map(|c| c.pages.clone()), Some(vec![2]));
 }
 
+#[test]
+fn pages_panel_context_menu_duplicates_the_clicked_page() {
+    let mut h = pages_panel_harness(&[(300, 200); 4]);
+    let at = thumbnail(&h, "Page 3");
+    press(&mut h, at, egui::PointerButton::Secondary);
+    h.run_steps(2);
+    for item in ["Insert pages from a file…", "Insert a blank page", "Replace pages…", "Rotate counterclockwise", "Rotate clockwise", "Delete pages"]
+    {
+        h.get_by_label(item);
+    }
+    h.get_by_label("Duplicate pages").click();
+    h.run_steps(3);
+    let app = h.state();
+    let doc = app.session.get(app.views[0].id).unwrap();
+    assert_eq!(doc.info.pages.len(), 5);
+    assert_eq!(doc.can_undo(), Some("Duplicate page"));
+}
+
 /// Where the Pages panel draws page `n`'s thumbnail.
 fn thumbnail_rect(h: &Harness<'static, PdfCraftApp>, n: usize) -> egui::Rect {
     h.get_all_by_label(&format!("Page {n}")).find(is_thumbnail).expect("the Pages panel thumbnail").rect()

@@ -24,7 +24,6 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui) {
     let Some((index, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
     let page_count = doc.info.pages.len();
-    let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
     let rail_on_right = app.rail_side == DockSide::End;
     let Some(view) = app.views.get_mut(index) else { return };
     let current = view.current();
@@ -51,6 +50,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui) {
         view.page_input_draft = true;
     }
     if edit.submitted {
+        let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
         let typed = view.page_input.clone();
         view.go_to_typed(&typed, &labels);
         view.page_input_draft = false;
@@ -62,10 +62,10 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui) {
     // focus is on its text part, which counts as the field.
     if !(view.page_input_draft && focus::is_focused(ui.ctx(), edit.response.id)) {
         view.page_input_draft = false;
-        view.page_input = view.current_page_label(labels.get(view.current()).map(String::as_str));
+        view.page_input = view.current_page_label(doc.info.pages.get(view.current()).map(|page| page.label.as_str()));
     }
 
-    let label = labels.get(current).map_or("", String::as_str);
+    let label = page.label.as_str();
     // Out of range (an empty document) reads "Page 0 of 0", never past the end.
     let shown = if current < page_count { current + 1 } else { page_count };
     let of = crate::i18n::fmt(crate::i18n::t("Page {p} of {n}"), &[("p", &shown.to_string()), ("n", &page_count.to_string())]);

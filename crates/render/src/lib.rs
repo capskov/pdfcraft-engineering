@@ -11,8 +11,10 @@
 mod backend;
 mod inspect;
 mod link_area;
+mod page_direction;
 mod pixels;
 mod raster;
+pub use page_direction::PageDirection;
 mod reading;
 mod structure;
 mod system_font;

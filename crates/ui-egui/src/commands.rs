@@ -658,6 +658,7 @@ impl PdfCraftApp {
             "page.rotate_ccw" => {
                 self.apply_edit(ctx, Edit::RotatePages { pages: targets, degrees: -90 });
             }
+            "page.auto_orient" => self.start_page_direction(ctx),
             "page.delete" => {
                 if let Some(i) = active {
                     self.request_delete_pages(i, targets);

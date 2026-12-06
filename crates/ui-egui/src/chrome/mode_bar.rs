@@ -52,10 +52,11 @@ pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             Row::new().pad(Pad::Control).show(ui, |ui, _| app.menu_bar_ui(ui));
         }
         // Production replaces the search field with its icon when the field cannot keep its minimum width.
-        let compact_search = ui.available_width() < 140.0 + 116.0;
+        let compact_search = ui.available_width() < 540.0;
         // Below room for the current mode, the search icon and the three document buttons, the buttons give way
         // (their commands stay in the menus and on their shortcuts) so the search never lands on the strip.
-        let document_buttons = ui.available_width() >= 200.0;
+        let document_buttons = ui.available_width() >= 345.0;
+        let has_document = app.active.is_some();
         // A tab shows its tools panel. With the panel closed, no tab is selected, so the
         // framework can select the same workspace again by pointer, keyboard, or accessibility.
         let shown = MODES.iter().position(|(mode, _)| app.left_open() && *mode == app.mode);
@@ -71,7 +72,11 @@ pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 }
                 // Production puts the search first and the document buttons at the right edge.
                 if document_buttons {
-                    IconButton::command(IconId::new("info"), "file.properties").show(ui);
+                    if has_document {
+                        IconButton::command(IconId::new("maximize_2"), "view.fit_one_page").show(ui);
+                        IconButton::command(IconId::new("rotate_ccw"), "page.rotate_ccw").show(ui);
+                        IconButton::command(IconId::new("rotate_cw"), "page.rotate").show(ui);
+                    }
                     IconButton::command(IconId::new("save"), "file.save").show(ui);
                     IconButton::command(IconId::new("printer"), "print.dialog").show(ui);
                 }

@@ -1,38 +1,29 @@
-# Fast permanent orientation: direction only (P0)
+# Fast permanent orientation: direction only
 
-Goal: hundreds of pages without full-page OCR, no searchable text layer, no
-raster replacement. A normal landscape engineering drawing is not an error.
+Choose **Pages → Check page direction**. With no explicit thumbnail selection it
+checks the document; otherwise it checks only the selected thumbnails. Preview
+the proposed corrections and confirm them as one undoable edit. Save the PDF to
+make the correction permanent. Signed documents and unclear pages are left alone.
 
-Current source:
-- `crates/ocr/src/preprocess.rs::fast_orientation_hint`: projection-only
-  suggestion, maximum 1024 pixels on the long edge; no OCR. None means
-  ambiguous or upright, not a confirmed orientation.
-- `crates/ocr/src/orientation.rs::verify_samples`: two disjoint samples,
-  each <= 8% of displayed page area and <= 160,000 pixels; compare candidate
-  and 180-degree opposite; at most four recognizer calls per page, reject
-  missing confidence and conflict. Only directional evidence, no page edits.
-  Initial heuristic thresholds have not been calibrated. The default ocrs
-  recognizer does not provide word confidence; use a supported confidence or
-  orientation classifier, or show uncertain rather than inventing a score.
-  No whole-page OCR fallback. Tests are authored but unrun.
+## How it works
 
-Remaining integration:
-- Prefer bounded existing text orientation evidence when available, including
-  scanned PDFs with text layers. For other pages use a low-resolution preview
-  then separately render small text crops (header/footer/title block or text
-  clusters); select independent regions, not solely page aspect ratio.
-- Bound total rendered pixels, per-page CPU/wall time, number of OCR calls,
-  memory and worker concurrency; cancel between pages and calls; choose
-  recognizer with explicit per-call timeout or cancellation. Never run regular
-  full OCR, even if uncertain. Report reason when skipping.
-- Preview current/selected/all-page recommendations; do not rotate blank pages,
-  unclear text, vertical writing, mixed orientation drawings or conflicting
-  samples on heuristic alone. Confirm changes and check edit generation.
-  Apply existing RotatePages edit, using a verified atomic compound transaction
-  and undo path; preserve effective /Rotate, original content, page boxes,
-  annotations, signatures and permissions. Save only on explicit request.
-- Test Chinese and English, upside-down and sideways scans, mixed sizes,
-  upright/landscape/vertical engineering drawings, blank pages, rotated pages
-  and existing text layers. Include 20/100/500-page timing, memory, skip/error,
-  false rotation, OCR call count and total OCR pixels; compare against ordinary
-  OCR locally, asserting zero full-page recognition in orientation path.
+- The first pass counts the direction of existing PDF glyphs without assembling
+  text, rasterizing pages, or running OCR. Evidence must agree in separated
+  regions. Mixed or vertical text, unreadable pages and sparse labels are not
+  enough to infer a turn. Landscape page dimensions alone are never evidence.
+- For bitmap-only scans, the optional locally installed Tesseract uses the
+  language selected in Recognize Text. If the program or that language is
+  unavailable, bitmap-only pages are left unchanged. No model is downloaded.
+- A low-resolution overview can suggest an axis, but is never sent to OCR.
+  Two independently rendered, disjoint crops (each at most 8% and 160,000
+  pixels) must confidently agree after comparing candidate and opposite
+  directions. At most four calls per page with a 1.25-second timeout per call.
+  There is no regular OCR fallback or searchable text layer output.
+- One background job at a time. Cancellation is checked between calls and the
+  desktop run stops starting new pages after 30 seconds. Large jobs can be
+  split by selecting page ranges in the thumbnail panel. The program never
+  edits unchecked pages or applies stale results to a changed document.
+
+Broader threshold tuning and measured 20/100/500-page workloads with English,
+Chinese, scans and engineering drawings are still needed before claiming a
+recognition rate or speedup.

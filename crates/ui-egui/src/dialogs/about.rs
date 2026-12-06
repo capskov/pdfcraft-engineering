@@ -5,27 +5,20 @@ use craft::ui::patterns::form_dialogs::{AboutImage, AboutInfo, AboutLink, AboutT
 
 use crate::PdfCraftApp;
 
-/// The ArtCraft mark, unmodified (AGENTS.md §1.2); the framework draws it through its SVG picture.
-const MARK: &[u8] = include_bytes!("../../../../docs/brand/artcraft-mark.svg");
-/// The ArtCraft wordmark for a light theme.
-const LOGO: &[u8] = include_bytes!("../../../../docs/brand/artcraft-logo.svg");
-/// The ArtCraft wordmark for a dark theme, which the light one would not read on.
-const LOGO_WHITE: &[u8] = include_bytes!("../../../../docs/brand/artcraft-logo-white.svg");
-
-/// What the About tab shows: PdfCraft's name, blurb and version, the ArtCraft brand, and the community links.
+/// Identify this derivative as independent; keep credit to upstream without its marks.
 fn info() -> AboutInfo {
-    let info = AboutInfo::new(
-        "PdfCraft",
-        tl!("A clean-room, open-source PDF application written in Rust. MIT OR Apache-2.0."),
+    AboutInfo::new(
+        crate::ENGINEERING_NAME,
+        tl!("An independent engineering edition based on upstream PdfCraft. MIT OR Apache-2.0."),
         pdfcraft_engine::build_info::version(),
     )
-    .mark(AboutImage::svg("ArtCraft", MARK))
-    .part_of(AboutImage::svg("ArtCraft", LOGO).dark(LOGO_WHITE))
-    .built_with("Rendering: hayro (bootstrap) · UI: egui · Icons: Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)");
-    info.links(pdfcraft_engine::links::LINKS.iter().enumerate().map(|(i, l)| {
-        let label = if i == 0 { tl!("Join our Discord") } else { tl!(l.label) };
-        AboutLink::new(label.to_string(), l.url).icon(IconId::new(l.icon))
-    }))
+    .mark(AboutImage::svg(crate::ENGINEERING_NAME, crate::brand::MARK))
+    .built_with("Rendering: hayro · UI: egui · Icons: Lucide (ISC/MIT) · Fonts: SIL OFL")
+    .links([
+        AboutLink::new(tl!("PDFCraft Engineering on GitHub").to_string(), "https://github.com/capskov/pdfcraft-engineering")
+            .icon(IconId::new("code-xml")),
+        AboutLink::new(tl!("Upstream PdfCraft").to_string(), pdfcraft_engine::links::GITHUB).icon(IconId::new("globe")),
+    ])
 }
 
 impl PdfCraftApp {
@@ -46,12 +39,10 @@ impl PdfCraftApp {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn about_community_links_keep_their_icons_and_destinations() {
+    fn about_distinguishes_engineering_and_upstream() {
         let info = super::info();
-        assert_eq!(info.links.len(), pdfcraft_engine::links::LINKS.len());
-        for (shown, expected) in info.links.iter().zip(pdfcraft_engine::links::LINKS) {
-            assert_eq!(shown.url, expected.url);
-            assert_eq!(shown.icon, Some(craft::behavior::IconId::new(expected.icon)));
-        }
+        assert_eq!(info.links.len(), 2);
+        assert_eq!(info.links[0].url, "https://github.com/capskov/pdfcraft-engineering");
+        assert_eq!(info.links[1].url, pdfcraft_engine::links::GITHUB);
     }
 }

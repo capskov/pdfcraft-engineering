@@ -13,13 +13,20 @@
 /// prompt shows both, and an AppImage's menu entry gets the icon.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.pdfcraft.png")),
-    accent: Some([0xb7, 0x02, 0x28]),
+    icon_png: Some(include_bytes!("../../../assets/app-icon/engineering.png")),
+    accent: Some([0x23, 0x40, 0x63]),
     ..craft::update::suite::PDFCRAFT
 };
 
-/// PdfCraft as the framework's services know it (the host, About, recovery).
-pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "pdfcraft", name: "PdfCraft", version: env!("CARGO_PKG_VERSION") };
+/// Stable, separately installable identity of the engineering fork.
+pub const ENGINEERING_APP_ID: &str = "io.github.capskov.pdfcraft-engineering";
+pub const ENGINEERING_NAME: &str = "PDFCraft Engineering";
+pub const ENGINEERING_DATA_FOLDER: &str = "PdfCraftEngineering";
+pub const ENGINEERING_DATA_SLUG: &str = "pdfcraft-engineering";
+
+/// PDFCraft Engineering as the framework's services know it.
+pub const APP_INFO: craft::host::AppInfo =
+    craft::host::AppInfo { id: ENGINEERING_DATA_SLUG, name: ENGINEERING_NAME, version: env!("CARGO_PKG_VERSION") };
 
 /// Translate an English UI string into the current language (see [`i18n`]).
 macro_rules! tl {
@@ -654,6 +661,9 @@ pub struct PdfCraftApp {
     pub scan_clean_draft: scan_clean_ui::ScanCleanDraft,
     pub scan_clean_run: Option<scan_clean_ui::ScanCleanRun>,
     pub(crate) scan_cleans: Queue<DocId, Result<pdfcraft_engine::scan_clean::ScanCleaned, pdfcraft_engine::EditError>>,
+    pub(crate) page_directions: Queue<DocId, Result<pdfcraft_engine::orientation::DirectionReport, pdfcraft_engine::EditError>>,
+    pub(crate) page_direction_run: Option<std::sync::Arc<workflows::job_count::JobCount>>,
+    pub(crate) page_direction_preview: Option<pdfcraft_engine::orientation::DirectionReport>,
     /// Pages copied or cut in Organize Pages, ready to paste (into any document).
     pub page_clipboard: Option<PageClip>,
     /// Copied comments (XFDF), to paste into this or another document (M14).
