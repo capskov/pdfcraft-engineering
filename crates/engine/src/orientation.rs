@@ -206,7 +206,7 @@ mod tests {
         let mut s = Session::new();
         let text = "Engineering drawing description for checking the reading direction.\n".repeat(35);
         let bytes = s.create_from_text("Direction acceptance fixture", &text).unwrap();
-        let id = s.open("direction.pdf".into(), None, bytes, None).unwrap();
+        let id = s.open("direction.pdf", None, bytes, None).unwrap();
         s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
         let report = s.orientation_job(id, &[0]).unwrap().run(|_, _| true).unwrap();
         assert_eq!(report.corrections()[2].1, &[0]);
@@ -214,7 +214,7 @@ mod tests {
         s.apply(id, edit).unwrap();
         assert_eq!(s.get(id).unwrap().info.pages[0].rotation, 0);
         let bytes = s.save_bytes(id).unwrap();
-        let reopened = s.open("reopened.pdf".into(), None, bytes, None).unwrap();
+        let reopened = s.open("reopened.pdf", None, bytes, None).unwrap();
         assert_eq!(s.get(reopened).unwrap().info.pages[0].rotation, 0);
         s.undo(id).unwrap();
         assert_eq!(s.get(id).unwrap().info.pages[0].rotation, 90);
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn a_stale_or_cancelled_check_cannot_make_edits() {
         let mut s = Session::new();
-        let id = s.open("direction.pdf".into(), None, Arc::new(crate::tests::fixture(2)), None).unwrap();
+        let id = s.open("direction.pdf", None, Arc::new(crate::tests::fixture(2)), None).unwrap();
         let job = s.orientation_job(id, &[]).unwrap();
         assert!(matches!(job.run(|_, _| false), Err(EditError::Cancelled)));
         let report = s.orientation_job(id, &[]).unwrap().run(|_, _| true).unwrap();
